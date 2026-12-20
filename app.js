@@ -67,6 +67,18 @@
   // forfeit tags: FFW for the winner, FFL for the team that forfeited
   const ffTag = (ff, team) => (ff && team ? (ff === team ? `<span class="ff ffl" title="Forfeit loss">FFL</span>` : `<span class="ff ffw" title="Forfeit win">FFW</span>`) : "");
   const form = (s) => `<span class="form">${[...(s || "")].map((c) => `<i class="${c}">${c}</i>`).join("")}</span>`;
+  const wkLabel = (g) => g.round || g.week || "";
+  // seasons: ?season=N picks an earlier one; the dropdown only shows once there's more than one season to pick
+  const askSeason = (list) => { const a = new URLSearchParams(location.search).get("season"); return list.map(String).includes(a) ? a : String(D.league.season); };
+  const seasonPick = (list, cur, labels = {}) => list.length > 1
+    ? `<select class="select season-pick" aria-label="Season">${list.map((x) => `<option value="${x}" ${String(x) === String(cur) ? "selected" : ""}>${esc(labels[x] || `Season ${x}`)}</option>`).join("")}</select>` : "";
+  document.addEventListener("change", (e) => {
+    const el = e.target.closest(".season-pick"); if (!el) return;
+    const q = new URLSearchParams(location.search);
+    if (el.value === String(D.league.season)) q.delete("season"); else q.set("season", el.value);
+    state.week = null;
+    nav(location.pathname + (q.toString() ? "?" + q : ""));
+  });
 
   // ------------------------------------------------------------ data
   async function load(first) {
@@ -98,7 +110,7 @@
         <div class="strip-track" id="stripTrack">${fin.map((g) => {
           const ok = scored(g), hw = ok && g.hs > g.as, aw = ok && g.as > g.hs;
           return `<a class="sg" href="${gameHref(g.id)}" data-link>
-            <div class="st"><span>Final</span><span>${esc(g.week)}</span></div>
+            <div class="st"><span>Final</span><span>${esc(wkLabel(g))}</span></div>
             ${ok ? `<div class="tr ${hw ? "w" : ""}">${mark(g.home, "sm")}<span class="nm">${esc(g.home)}</span><span class="sc">${g.hs}</span></div>
             <div class="tr ${aw ? "w" : ""}">${mark(g.away, "sm")}<span class="nm">${esc(g.away)}</span><span class="sc">${g.as}</span></div>`
             : `<div class="tr w"><span class="nm">Game #${g.id}</span></div><div class="tr"><span class="nm">${g.potg ? "POTG " + esc(g.potg.player) : "Box score"}</span></div>`}
@@ -123,7 +135,7 @@
     const ok = scored(g);
     const row = (name, sc, win, lose) => `<div class="gc-row ${win ? "w" : ""} ${lose ? "l" : ""}">${mark(name)}<span class="nm">${esc(name)}<span class="rec">${esc(recOf(teamBy(name)))}</span></span><span class="sc">${sc}</span><span class="tri"></span></div>`;
     return `<a class="card hov gc rp" href="${gameHref(g.id)}" data-link>
-      <div class="gc-top"><span class="fin">Final</span><span>${esc(g.week)}</span></div>
+      <div class="gc-top"><span class="fin">Final</span><span>${esc(wkLabel(g))}</span></div>
       ${ok ? row(g.home, g.hs, g.hs > g.as, g.hs < g.as) + row(g.away, g.as, g.as > g.hs, g.as < g.hs)
         : `<div class="gc-row w">${mark("")}<span class="nm">Game #${g.id}</span></div><div class="gc-row l">${mark("")}<span class="nm">Teams not entered</span></div>`}
       <div class="gc-foot"><span class="potg">${g.potg ? `POTG <b>${esc(g.potg.player)}</b> · ${fmt(g.potg.pts)} PTS` : ""}</span><span class="go">Box score ${ARW}</span></div>
@@ -205,7 +217,7 @@
           ${digits(sc)}</a>`;
       const p = latest.potg;
       hero = `<section class="gameday">
-        <div class="gd-top"><span class="gd-pill">${latest.ff ? "🏳️ Forfeit" : "★ Final"}</span><span>${esc(latest.week)}</span><span class="gd-dot"></span><span>Season ${latest.season}</span></div>
+        <div class="gd-top"><span class="gd-pill">${latest.ff ? "🏳️ Forfeit" : "★ Final"}</span><span>${esc(wkLabel(latest))}</span><span class="gd-dot"></span><span>Season ${latest.season}</span></div>
         <div class="gd-board">${side(latest.away, latest.as, latest.as > latest.hs)}
           <div class="gd-vs"><b>@</b></div>
           ${side(latest.home, latest.hs, latest.hs > latest.as)}</div>
@@ -243,7 +255,7 @@
     const ledger = recent.length ? `<div class="card ledger">${recent.map((g) => {
         if (!scored(g)) return `<a class="lg-row rp" href="${gameHref(g.id)}" data-link><span class="lg-wk">${esc(g.week || "")}</span><span class="lg-t a">Game #${g.id}</span><span class="lg-sc"></span><span class="lg-t h">${g.potg ? "POTG " + esc(g.potg.player) : ""}</span></a>`;
         const aw = g.as > g.hs, hw = g.hs > g.as;
-        return `<a class="lg-row rp" href="${gameHref(g.id)}" data-link><span class="lg-wk">${esc((g.week || "").replace(/week\s*/i, "WK "))}</span>
+        return `<a class="lg-row rp" href="${gameHref(g.id)}" data-link><span class="lg-wk">${esc(g.round ? g.round.replace("Quarterfinals", "QF").replace("Semifinals", "SF").replace("Championship", "Final").replace("First Round", "R1") : (g.week || "").replace(/week\s*/i, "WK "))}</span>
           <span class="lg-t a ${aw ? "w" : ""}">${ffTag(g.ff, g.away)}<span class="nm">${esc(g.away)}</span>${mark(g.away, "sm")}</span>
           <span class="lg-sc"><b class="${aw ? "w" : ""}">${g.as}</b><i>–</i><b class="${hw ? "w" : ""}">${g.hs}</b></span>
           <span class="lg-t h ${hw ? "w" : ""}">${mark(g.home, "sm")}<span class="nm">${esc(g.home)}</span>${ffTag(g.ff, g.home)}</span></a>`;
@@ -270,8 +282,16 @@
         <span class="who"><b>${esc(t.name)}</b><small>${played.length ? recOf(t) + " · " : ""}${esc(t.conf || "")}</small></span>
         ${t.move > 0 ? `<span class="up">▲ ${t.move}</span>` : t.move < 0 ? `<span class="down">▼ ${-t.move}</span>` : `<span class="dim">–</span>`}</a>`).join("")}</div>`;
 
+    const po = (D.playoffs || {})[s];
+    const poBanner = po ? (() => {
+      const live = po.rounds.find((r) => r.games.some((x) => x.top.team && x.bottom.team && !x.winner));
+      return `<a class="card hov po-banner rp" href="/playoffs" data-link><span class="po-trophy">🏆</span>
+        <span class="who"><small>College Football Playoff · Season ${s}</small><b>${po.champion ? `${esc(po.champion)} are champions` : live ? `${esc(live.name)} up next` : "The bracket is set"}</b></span>
+        <span class="go">Bracket ${ARW}</span></a>`;
+    })() : "";
     return page(`
       ${hero}
+      ${poBanner}
       ${cards}
       <div class="duo">
         <section><div class="sh"><h2>Results</h2><a class="go" href="/scores" data-link>All scores ${ARW}</a></div>${ledger}</section>
@@ -321,7 +341,7 @@
     let list = rows.filter((r) => !q || r.player.toLowerCase().includes(q) || (r.team || "").toLowerCase().includes(q));
     const val = (r) => st.col === "pts" ? r.pts : st.col === "gp" ? r.gp : st.col === "player" ? r.player.toLowerCase() : numVal(r.cols[st.col]);
     list = [...list].sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * st.dir || a.rank - b.rank; });
-    if (!rows.length) { el.innerHTML = `<div class="empty"><b>No ${esc(t.label.toLowerCase())} stats yet</b>They appear here automatically after a game is posted.</div>`; return; }
+    if (!rows.length) { el.innerHTML = `<div class="empty"><b>No ${esc(t.label.toLowerCase().replace(/backers$/, "backer"))} stats yet</b>They appear here automatically after a game is posted.</div>`; return; }
     const on = (c) => st.col === c;
     const th = (col, label, cls = "") => `<th class="sortable ${cls} ${on(col) ? "sorted" : ""} ${on(col) && st.dir === 1 ? "asc" : ""}" data-col="${col}">${label}<span class="ar">▼</span></th>`;
     const tdc = (col, v, cls = "") => `<td class="${cls} ${on(col) ? "sorted-col" : ""}">${v}</td>`;
@@ -355,6 +375,14 @@
   }
 
   function standingsPage() {
+    const ss = askSeason(D.league.seasons);
+    if (ss !== String(D.league.season)) {
+      const rows = ((D.tables || {})[ss] || []).map((r) => ({ ...r, id: (teamBy(r.team) || {}).id || "", name: r.team }));
+      return page(`
+        <div class="pagehead"><div><div class="kick">Season ${esc(ss)} · Final</div><h1>Standings</h1></div>
+          <div class="controls">${seasonPick(D.league.seasons, ss)}</div></div>
+        <div><div class="card">${standingsTable(rows, false)}</div><p class="note">Season ${esc(ss)}'s final table: ranked by win percentage, then point differential.</p></div>`);
+    }
     const qv = new URLSearchParams(location.search).get("view");
     if (qv && !state.viewSet) { state.rankView = qv; state.viewSet = true; }
     const view = ["conf", "league", "power"].includes(state.rankView) ? state.rankView : "conf";
@@ -374,25 +402,48 @@
     const title = { conf: "Standings", league: "League table", power: "Power rankings" }[view];
     return page(`
       <div class="pagehead"><div><div class="kick">Season ${D.league.season}</div><h1>${title}</h1></div>
-        <div class="seg" id="rankSeg">${[["conf", "Conferences"], ["league", "League"], ["power", "Power"]].map(([v, l]) => `<button class="rp ${view === v ? "is-on" : ""}" data-v="${v}">${l}</button>`).join("")}</div></div>
+        <div class="controls">${seasonPick(D.league.seasons, ss)}<div class="seg" id="rankSeg">${[["conf", "Conferences"], ["league", "League"], ["power", "Power"]].map(([v, l]) => `<button class="rp ${view === v ? "is-on" : ""}" data-v="${v}">${l}</button>`).join("")}</div></div></div>
       <div>${body}<p class="note">${note}</p></div>`);
   }
 
   // ---------- scores
+  // the seasons the Scores page offers: every season so far, and the next one once this one's title game is decided
+  function scoreSeasons() {
+    const list = [...D.league.seasons];
+    const po = (D.playoffs || {})[String(D.league.season)];
+    if (po && po.champion) list.push(D.league.season + 1);
+    return list;
+  }
+
   function scoresPage() {
-    const s = D.league.season;
-    const weeks = (D.schedule || []);
+    const list = scoreSeasons();
+    const s = askSeason(list);
+    const next = +s > D.league.season;
+    if (next) {
+      return page(`
+        <div class="pagehead"><div><div class="kick">Season ${esc(s)}</div><h1>Scores</h1></div>
+          <div class="controls">${seasonPick(list, s, { [s]: `Season ${s} (next)` })}</div></div>
+        <section class="kickoff"><div class="ko-text"><div class="ko-kick"><span class="ko-dot"></span>Season ${esc(s)} · Week 1</div>
+          <h2>Season ${esc(s)} is next</h2><p>Season ${esc(s)}'s schedule and finals show up here once it kicks off. Season ${D.league.season} stays in the season menu.</p>
+          <div class="ko-actions"><a class="ko-btn rp" href="/scores" data-link>Season ${D.league.season} scores ${ARW}</a></div></div></section>`);
+    }
+    const weeks = ((D.schedules || {})[s] || (s === String(D.league.season) ? D.schedule : []) || []);
+    const po = (D.playoffs || {})[s];
     const played = (w) => w.matchups.some((m) => m.hs != null && m.as != null);
-    const pick = weeks.find((w) => w.week === state.week)
-      || [...weeks].reverse().find(played) || weeks[0];
+    const tabs = po ? [...weeks, { week: "Playoffs", po: true, matchups: [] }] : weeks;
+    const livePo = po && po.rounds.some((r) => r.games.some((x) => x.winner));
+    const pick = tabs.find((w) => w.week === state.week)
+      || (livePo ? tabs[tabs.length - 1] : null) || [...weeks].reverse().find(played) || tabs[0];
     const anyFinal = weeks.some(played);
     return page(`
-      <div class="pagehead"><div><div class="kick">Season ${s}</div><h1>Scores</h1></div></div>
-      ${anyFinal ? "" : kickoff(false)}
-      ${weeks.length ? `<section>
-          <nav class="utabs">${weeks.map((w) => `<button class="${w === pick ? "is-on" : ""}" data-week="${esc(w.week)}">${esc(w.week)}</button>`).join("")}<span class="bar"></span></nav>
+      <div class="pagehead"><div><div class="kick">Season ${esc(s)}</div><h1>Scores</h1></div>
+        <div class="controls">${seasonPick(list, s, { [D.league.season + 1]: `Season ${D.league.season + 1} (next)` })}</div></div>
+      ${anyFinal || s !== String(D.league.season) ? "" : kickoff(false)}
+      ${tabs.length ? `<section>
+          <nav class="utabs">${tabs.map((w) => `<button class="${w === pick ? "is-on" : ""}" data-week="${esc(w.week)}">${w.po ? "🏆 " : ""}${esc(w.week)}</button>`).join("")}<span class="bar"></span></nav>
+          ${pick.po ? `<div class="sh" style="margin-top:18px"><h2>College Football Playoff</h2><a class="go" href="/playoffs${s !== String(D.league.season) ? `?season=${s}` : ""}" data-link>Full bracket ${ARW}</a></div>${bracketView(po)}` : `
           <div class="sh" style="margin-top:18px"><h2>The field</h2><span class="sub">${esc(pick.week)} · ${pick.matchups.length} game${pick.matchups.length !== 1 ? "s" : ""}</span></div>
-          ${fieldMatchups(pick)}
+          ${fieldMatchups(pick)}`}
           ${(pick.byes || []).length ? `<div class="byes"><span class="byes-lbl">💤 Bye</span>${pick.byes.map((b) => `<a class="bye-chip rp" href="${teamHref(b) || "#"}" data-link>${mark(b, "sm")}<span>${esc(b)}</span></a>`).join("")}</div>` : ""}
         </section>`
         : `<section><div class="sh"><h2>The field</h2><span class="sub">Matchups and final scores appear here once the schedule is posted</span></div>
@@ -462,6 +513,34 @@
     return full ? banner + `<section><div class="sh"><h2>The field</h2></div>${fieldTeams()}</section>` + howScores() : banner;
   }
 
+  // ---------- playoffs: the 12-team bracket
+  function bracketView(po) {
+    const team = (x, win, lose) => x.team
+      ? `<div class="bk-team ${win ? "w" : ""} ${lose ? "l" : ""}">${x.seed ? `<span class="bk-seed">${x.seed}</span>` : `<span class="bk-seed"></span>`}${mark(x.team, "sm")}<span class="nm">${esc(x.team)}</span><span class="sc">${x.score ?? ""}</span></div>`
+      : `<div class="bk-team tbd"><span class="bk-seed"></span>${mark("", "sm")}<span class="nm">TBD</span><span class="sc"></span></div>`;
+    const game = (g) => {
+      const done = !!g.winner;
+      const body = team(g.top, done && g.winner === g.top.team, done && g.winner !== g.top.team) + team(g.bottom, done && g.winner === g.bottom.team, done && g.winner !== g.bottom.team);
+      return g.game_id ? `<a class="bk-game rp" href="${gameHref(g.game_id)}" data-link>${body}</a>` : `<div class="bk-game">${body}</div>`;
+    };
+    const champ = po.champion;
+    return `<div class="bracket-wrap"><div class="bracket">
+        ${po.rounds.map((r) => `<div class="bk-round bk-${r.key.toLowerCase()}"><div class="bk-head">${esc(r.name)}</div><div class="bk-games">${r.games.map(game).join("")}</div></div>`).join("")}
+        <div class="bk-round bk-champ"><div class="bk-head">Champion</div><div class="bk-games"><div class="bk-trophy ${champ ? "won" : ""}">${champ ? `${mark(champ, "lg")}<b>${esc(champ)}</b>` : `<span class="cup">🏆</span><b>TBD</b>`}</div></div></div>
+      </div></div>`;
+  }
+
+  function playoffsPage() {
+    const have = Object.keys(D.playoffs || {}).map(Number).sort((a, b) => a - b);
+    const a = new URLSearchParams(location.search).get("season");
+    const s = have.map(String).includes(a) ? a : (have.includes(D.league.season) ? String(D.league.season) : String(have[have.length - 1] || D.league.season));
+    const po = (D.playoffs || {})[s];
+    return page(`<div class="pagehead"><div><div class="kick">Season ${esc(s)} · College Football Playoff</div><h1>Playoffs</h1></div>
+        <div class="controls">${seasonPick(have, s)}</div></div>
+      ${po ? `<div>${bracketView(po)}<p class="note">12 teams. Seeds 1–4 get a first-round bye. Higher seed hosts. Tap a played game for its box score.</p></div>`
+        : empty("No bracket yet", "The playoff bracket shows up here once league staff set the seeds.")}`);
+  }
+
   // ---------- box score
   function gamePage(id) {
     const g = D.games.find((x) => String(x.id) === String(id));
@@ -485,7 +564,7 @@
       <div>
         <a class="crumb" href="/scores" data-link>${BACK} Scores</a>
         <div class="card" style="overflow:hidden">
-          ${g.home || g.away ? `<div class="board">${side(g.home, g.hs, ok && g.hs < g.as ? "l" : "")}<div class="mid"><b>${g.ff ? "Forfeit" : "Final"}</b>${esc(g.week)}${g.ff ? `<span class="ff-note">${esc(g.ff)} forfeited</span>` : ""}</div>${side(g.away, g.as, (ok && g.as < g.hs ? "l " : "") + "r")}</div>`
+          ${g.home || g.away ? `<div class="board">${side(g.home, g.hs, ok && g.hs < g.as ? "l" : "")}<div class="mid"><b>${g.ff ? "Forfeit" : "Final"}</b>${esc(wkLabel(g))}${g.ff ? `<span class="ff-note">${esc(g.ff)} forfeited</span>` : ""}</div>${side(g.away, g.as, (ok && g.as < g.hs ? "l " : "") + "r")}</div>`
             : `<div class="lead-top"><div class="kick">Final<span class="sep"></span><span class="grey">${esc(g.week)}</span></div><h1 style="font-family:var(--display);font-size:44px;text-transform:uppercase;margin-top:8px;line-height:1">Game #${g.id}</h1></div>`}
           ${g.recap || g.potg ? `<div class="board-foot">${g.recap ? `<p>${esc(g.recap)}</p>` : "<p></p>"}
             ${g.potg ? `<a class="potg-chip" href="${playerHref(g.potg.key)}" data-link>${hs(g.potg.key, g.potg.player)}<span><small>Player of the game</small><b>${esc(g.potg.player)}</b></span><span class="v">${fmt(g.potg.pts)}</span></a>` : ""}</div>` : ""}
@@ -615,8 +694,10 @@
 
   // ---------- mvp / records / awards / points
   function mvpPage() {
-    const s = String(D.league.season);
-    return page(`<div class="pagehead"><div><div class="kick">Season ${s}</div><h1>Heisman race</h1></div></div>
+    const s = askSeason(D.league.seasons);
+    const won = ((D.season_awards || {})[s] || []).find((x) => x.award === "Heisman");
+    return page(`<div class="pagehead"><div><div class="kick">Season ${s}</div><h1>Heisman race</h1></div><div class="controls">${seasonPick(D.league.seasons, s)}</div></div>
+      ${won ? `<div>${awardCard(won, s)}</div>` : ""}
       <div><div class="card">${mvpTable(D.mvp[s] || [], true)}</div><p class="note">Total PTS across every position a player has stats at.</p></div>`);
   }
 
@@ -630,13 +711,30 @@
       <section><div class="sh"><h2>Single season</h2></div>${r.season.length ? `<div class="rgrid">${r.season.map((x) => card(x, true)).join("")}</div>` : empty("No records yet", "Season records fill in as the season goes.")}</section>`);
   }
 
+  function awardCard(x, season) {
+    const p = x.key ? D.players[x.key] : null;
+    const spts = p && season ? Math.round(Object.values(p.totals[season] || {}).reduce((t, v) => t + v.pts, 0) * 10) / 10 : null;
+    const inner = `${x.key ? hs(x.key, x.player, "lg") : `<span class="hs lg">${esc(String(x.player).replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase())}</span>`}
+      <span class="who"><small>${esc(x.icon)} ${esc(x.award)}</small><b>${esc(x.player)}</b><span class="muted">${x.team ? `${mark(x.team, "sm")} ${esc(x.team)}` : ""}</span></span>
+      ${spts ? `<span class="v">${fmt(spts)}<small>Season ${esc(season)} PTS</small></span>` : ""}`;
+    return x.key ? `<a class="card hov award-card ${x.award === "Heisman" ? "heis" : ""}" href="${playerHref(x.key)}" data-link>${inner}</a>`
+      : `<div class="card award-card ${x.award === "Heisman" ? "heis" : ""}">${inner}</div>`;
+  }
+
   function awardsPage() {
-    return page(`<div class="pagehead"><div><div class="kick">Season ${D.league.season}</div><h1>Weekly awards</h1></div></div>
-      ${D.awards.length ? D.awards.map((a) => `<section class="card">
+    const list = [...new Set([...D.league.seasons, ...Object.keys(D.season_awards || {}).map(Number)])].sort((a, b) => a - b);
+    const s = askSeason(list);
+    const big = (D.season_awards || {})[s] || [];
+    const weekly = D.awards.filter((a) => String(a.season) === s);
+    return page(`<div class="pagehead"><div><div class="kick">Season ${esc(s)}</div><h1>Awards</h1></div><div class="controls">${seasonPick(list, s)}</div></div>
+      <section><div class="sh"><h2>Season awards</h2><span class="sub">Voted by league staff</span></div>
+        ${big.length ? `<div class="award-grid">${big.map((x) => awardCard(x, s)).join("")}</div>` : empty("Not handed out yet", `Season ${s}'s awards show up here after the award ceremony.`)}</section>
+      <section><div class="sh"><h2>Weekly awards</h2><span class="sub">Player and Team of the Week, picked from each week's games</span></div></section>
+      ${weekly.length ? weekly.map((a) => `<section class="card">
         <div class="week-head"><h3>${esc(a.week)}</h3><span class="muted">Season ${a.season}</span></div>
         <a class="potw" href="${playerHref(a.potw.key)}" data-link>${hs(a.potw.key, a.potw.player, "lg")}<span><small>Player of the week</small><b>${esc(a.potw.player)}</b><span class="muted">${esc(a.potw.team || "Free agent")}</span></span><span class="v">${fmt(a.potw.pts)}</span></a>
         <div class="totw">${D.tabs.filter((t) => a.totw[t.key]).map((t) => { const x = a.totw[t.key]; return `<a href="${playerHref(x.key)}" data-link><span class="pos">${t.pos}</span>${hs(x.key, x.player, "sm")}<span class="nm">${esc(x.player)}</span><span class="v">${fmt(x.pts)}</span></a>`; }).join("")}</div>
-      </section>`).join("") : empty("No awards yet", "Player and Team of the Week are picked from each week's games.")}`);
+      </section>`).join("") : empty("No weekly awards yet", "Player and Team of the Week are picked from each week's games.")}`);
   }
 
   function pointsPage() {
@@ -719,6 +817,7 @@
     [/^\/player\/([^/]+)\/?$/, (m) => playerPage(m[1]), "stats"],
     [/^\/records\/?$/, recordsPage, "records"],
     [/^\/awards\/?$/, awardsPage, "awards"],
+    [/^\/(playoffs|bracket)\/?$/, playoffsPage, "playoffs"],
     [/^\/(heisman|mvp)\/?$/, mvpPage, "heisman"],
     [/^\/points\/?$/, pointsPage, "points"],
     [/^\/(rules|rulebook)\/?$/, rulesPage, "rules"],
@@ -780,7 +879,7 @@
   window.addEventListener("resize", () => $$(".utabs").forEach((n) => placeBar(n, $(".is-on", n))));
 
   function setNav(section) {
-    const dockSec = ["teams", "heisman", "records", "awards", "points", "rules"].includes(section) ? "more" : section;
+    const dockSec = ["teams", "heisman", "records", "awards", "playoffs", "points", "rules"].includes(section) ? "more" : section;
     $$(".mainnav a").forEach((el) => el.classList.toggle("is-on", el.dataset.nav === section));
     $$(".dock [data-nav]").forEach((el) => el.classList.toggle("is-on", el.dataset.nav === dockSec));
   }
