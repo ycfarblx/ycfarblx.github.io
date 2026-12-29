@@ -69,13 +69,13 @@
   const form = (s) => `<span class="form">${[...(s || "")].map((c) => `<i class="${c}">${c}</i>`).join("")}</span>`;
   const wkLabel = (g) => g.round || g.week || "";
   // seasons: ?season=N picks an earlier one; the dropdown only shows once there's more than one season to pick
-  const askSeason = (list) => { const a = new URLSearchParams(location.search).get("season"); return list.map(String).includes(a) ? a : String(D.league.season); };
+  const askSeason = (list, def = D.league.season) => { const a = new URLSearchParams(location.search).get("season"); return list.map(String).includes(a) ? a : String(def); };
   const seasonPick = (list, cur, labels = {}) => list.length > 1
     ? `<select class="select season-pick" aria-label="Season">${list.map((x) => `<option value="${x}" ${String(x) === String(cur) ? "selected" : ""}>${esc(labels[x] || `Season ${x}`)}</option>`).join("")}</select>` : "";
   document.addEventListener("change", (e) => {
     const el = e.target.closest(".season-pick"); if (!el) return;
     const q = new URLSearchParams(location.search);
-    if (el.value === String(D.league.season)) q.delete("season"); else q.set("season", el.value);
+    if (el.value === String(D.league.season) && !location.pathname.startsWith("/awards")) q.delete("season"); else q.set("season", el.value);
     state.week = null;
     nav(location.pathname + (q.toString() ? "?" + q : ""));
   });
@@ -723,7 +723,8 @@
 
   function awardsPage() {
     const list = [...new Set([...D.league.seasons, ...Object.keys(D.season_awards || {}).map(Number)])].sort((a, b) => a - b);
-    const s = askSeason(list);
+    const given = list.filter((x) => ((D.season_awards || {})[x] || []).length);  // a new season has none yet
+    const s = askSeason(list, given[given.length - 1]);
     const big = (D.season_awards || {})[s] || [];
     const weekly = D.awards.filter((a) => String(a.season) === s);
     return page(`<div class="pagehead"><div><div class="kick">Season ${esc(s)}</div><h1>Awards</h1></div><div class="controls">${seasonPick(list, s)}</div></div>
