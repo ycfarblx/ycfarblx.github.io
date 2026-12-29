@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>YCFA admin</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self' https://discord.com; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="/img/favicon.png">
+  <link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/admin.css?v=1">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><img src="/img/ycfa-logo.png" alt="" width="38" height="38"><b>YCFA admin</b></a>
+    <div class="who" id="who"></div>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Admin sections"></nav>
+  <main id="main"><p class="empty">Loading…</p></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <datalist id="players"></datalist>
+  <noscript>This page needs JavaScript.</noscript>
+  <script src="/admin/admin.js?v=1"></script>
+</body>
+</html>
